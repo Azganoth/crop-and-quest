@@ -26,7 +26,7 @@ flowchart TD
 1. **Select Image**
    - Home lists saved custom presets first and filters all games and presets by name. Each card has a fixed hit area and describes its output count and formats. The picker lists exact dimensions and optional portraits.
    - Returning to the active picker offers a way to resume. Choosing another game leaves completed work intact until the replacement image passes validation and the user confirms the switch.
-   - The keyboard-accessible picker and drop area accept a local PNG, JPEG, or WebP file up to 10 MB and 4,096 pixels per side.
+   - Choose a local PNG, JPEG, or WebP file with the keyboard-accessible picker or drop it anywhere on the image selection page. A full-screen cue appears during file drags. Both methods accept images up to 10 MB and 4,096 pixels per side.
    - The application decodes the image and checks its dimensions before starting the editor session. The validated local object URL is reused by the cropper.
    - Changing the source image mid-session resets all existing crops to prevent coordinate mismatch.
    - Unsupported formats via drag-and-drop, or corrupted/0-byte images, must trigger an explicit validation error. Dragged items must be validated as local files; cross-origin image URLs must be rejected to prevent CORS tainted canvas errors.

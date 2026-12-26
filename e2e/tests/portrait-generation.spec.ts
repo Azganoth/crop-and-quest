@@ -6,6 +6,37 @@ import { ReviewWorkspacePage } from "../pages/ReviewWorkspacePage";
 import { SelectWorkspacePage } from "../pages/SelectWorkspacePage";
 
 test.describe("Portrait Generation Flow", () => {
+  test("accepts image drops across the picker and validates drops outside the file box", async ({
+    page,
+  }) => {
+    await page.goto("/create/pathfinder-kingmaker/select");
+    await new SelectWorkspacePage(page).expectLoaded();
+    const header = page.getByRole("banner");
+    const artwork = page.getByRole("region", { name: "Choose artwork" });
+    const cue = page.getByText("Drop your image anywhere");
+    const error = page.locator("#image-error");
+
+    await header.evaluate((element) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(["image"], "portrait.png", { type: "image/png" }));
+      element.dispatchEvent(new DragEvent("dragenter", { bubbles: true, dataTransfer }));
+    });
+    await expect(cue).toBeVisible();
+    await header.dispatchEvent("dragleave");
+    await expect(cue).toBeHidden();
+
+    await header.drop({ data: { "text/uri-list": "https://example.com/image.png" } });
+    await expect(error).toContainText("Save the linked image");
+    await artwork.drop(
+      { files: { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("notes") } },
+      { position: { x: 4, y: 4 } },
+    );
+    await expect(error).toContainText("Unsupported file format");
+    await expect(cue).toBeHidden();
+    await header.drop({ files: "e2e/fixtures/test-image.png" });
+    await expect(page).toHaveURL(/\/pathfinder-kingmaker\/large$/, { timeout: 15000 });
+  });
+
   test("should generate and download a ZIP file for Baldur's Gate", async ({ page }) => {
     const home = new HomePage(page);
     const select = new SelectWorkspacePage(page);
@@ -50,7 +81,13 @@ test.describe("Portrait Generation Flow", () => {
 
     await page.locator('header a[href="/"]').first().click();
     await home.selectPreset("Tyranny");
-    await select.uploadTestImage();
+    await select.expectLoaded();
+    await page
+      .getByRole("region", { name: "Choose artwork" })
+      .drop({ files: "e2e/fixtures/test-image.png" }, { position: { x: 4, y: 4 } });
+    await page.getByRole("alertdialog").drop({
+      files: { name: "empty.png", mimeType: "image/png", buffer: Buffer.alloc(0) },
+    });
     await page.getByRole("button", { name: "Discard and continue" }).click();
     await cropper.clickSaveAndNext();
     await expect(page).toHaveURL(/\/tyranny\/small$/);

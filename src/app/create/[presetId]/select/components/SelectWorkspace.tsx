@@ -20,11 +20,13 @@ import {
 import Link from "next/link";
 import { ArrowLeft, ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 4096;
 const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const IMAGE_REQUIREMENTS = "PNG, JPEG or WebP up to 10 MB and 4,096 pixels per side.";
 
 interface SelectWorkspaceProps {
   preset: Preset;
@@ -127,21 +129,72 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
     }
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
-    e.preventDefault();
-
-    const file = e.dataTransfer.files[0];
-    const dropError = e.dataTransfer.getData("text/uri-list")
+  const acceptDrop = useEffectEvent((data: DataTransfer) => {
+    const file = data.files[0];
+    const dropError = data.getData("text/uri-list")
       ? "Save the linked image to your device, then select the local file."
       : "Please drop a valid image file.";
     void handleFile(file, file ? undefined : dropError);
-  };
+  });
+
+  const dropBlocked = !!replacement || isOpeningEditor;
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const clear = () => setDragging(false);
+    const dragOver = (event: DragEvent) => {
+      const data = event.dataTransfer;
+      if (!data) return;
+      const file = data.types.includes("Files");
+      if (!file && !data.types.includes("text/uri-list")) return;
+      event.preventDefault();
+      data.dropEffect = dropBlocked ? "none" : "copy";
+      setDragging(file && !dropBlocked);
+    };
+
+    // The site header is outside the picker. Limit window-wide drops to this screen.
+    window.addEventListener("dragenter", dragOver, { signal });
+    window.addEventListener("dragover", dragOver, { signal });
+    window.addEventListener(
+      "dragleave",
+      (event) => {
+        if (!event.relatedTarget) clear();
+      },
+      { signal },
+    );
+    window.addEventListener("dragend", clear, { signal });
+    window.addEventListener("blur", clear, { signal });
+    window.addEventListener(
+      "drop",
+      (event) => {
+        event.preventDefault();
+        clear();
+        if (!dropBlocked && event.dataTransfer) acceptDrop(event.dataTransfer);
+      },
+      { signal },
+    );
+    return () => controller.abort();
+  }, [dropBlocked]);
 
   return (
     <section
       aria-label="Choose artwork"
       className="view-enter flex flex-1 flex-col items-center justify-center p-4 sm:py-10"
     >
+      {dragging &&
+        !dropBlocked &&
+        createPortal(
+          <div
+            role="status"
+            className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background/90 p-6 text-center backdrop-blur-sm"
+          >
+            <div className="absolute inset-3 rounded-3xl border-2 border-dashed border-highlight" />
+            <ImagePlus className="size-12 text-highlight" />
+            <p className="font-display text-2xl font-bold text-balance">Drop your image anywhere</p>
+            <p className="text-sm text-balance text-muted-foreground">{IMAGE_REQUIREMENTS}</p>
+          </div>,
+          document.body,
+        )}
       <Panel className="w-full max-w-xl gap-5 p-5 sm:p-8">
         <header>
           <Link
@@ -180,17 +233,7 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
         )}
         <label
           htmlFor="file-upload"
-          data-dragging={dragging}
-          className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-input bg-muted/30 px-3 py-7 text-center transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-highlight hover:bg-muted data-[dragging=true]:border-highlight data-[dragging=true]:bg-primary/15 sm:py-10 [&>*]:pointer-events-none"
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            setDragging(false);
-            handleDrop(e);
-          }}
+          className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-input bg-muted/30 px-3 py-7 text-center transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-highlight hover:bg-muted sm:py-10"
         >
           <input
             id="file-upload"
@@ -209,14 +252,12 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
             }}
           />
           <ImagePlus className="size-8 text-highlight" />
-          <span className="font-semibold">
-            {dragging ? "Drop artwork here" : same ? "Change artwork" : "Choose an image"}
-          </span>
+          <span className="font-semibold">{same ? "Change artwork" : "Choose an image"}</span>
           <span className="hidden text-sm text-muted-foreground pointer-fine:inline">
-            or drag a file here
+            or drop a file anywhere on this page
           </span>
           <span id="image-requirements" className="text-sm text-balance text-muted-foreground">
-            PNG, JPEG or WebP up to 10 MB and 4,096 pixels per side.
+            {IMAGE_REQUIREMENTS}
           </span>
         </label>
         <div className="min-h-14 text-center text-sm">
