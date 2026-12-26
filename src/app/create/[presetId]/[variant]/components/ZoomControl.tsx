@@ -15,20 +15,19 @@ export const MAX_ZOOM = 10;
 interface ZoomControlProps {
   zoom: number;
   onZoomChange: (zoom: number) => void;
-  onZoom1to1?: () => void;
+  onZoom1to1: () => void;
+  canZoom1to1: boolean;
 }
 
-export function ZoomControl({ zoom, onZoomChange, onZoom1to1 }: ZoomControlProps) {
+export function ZoomControl({ zoom, onZoomChange, onZoom1to1, canZoom1to1 }: ZoomControlProps) {
   return (
     <FieldSet>
       <div className="flex items-center justify-between gap-2 px-1">
         <FieldLegend>Zoom</FieldLegend>
         <div className="flex items-center gap-1">
-          {onZoom1to1 && (
-            <Button variant="ghost" onClick={onZoom1to1}>
-              1:1
-            </Button>
-          )}
+          <Button variant="ghost" onClick={onZoom1to1} disabled={!canZoom1to1}>
+            1:1
+          </Button>
           <Button variant="ghost" onClick={() => onZoomChange(1)}>
             Reset
           </Button>

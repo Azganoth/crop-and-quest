@@ -37,26 +37,21 @@ export function CropperWorkspace({
   imageUrl,
 }: CropperWorkspaceProps) {
   const router = useRouter();
-  const { crops, setCrop } = usePortraitStore();
+  const savedCrop = usePortraitStore((state) => state.crops[variantKey]);
+  const setCrop = usePortraitStore((state) => state.setCrop);
 
-  const [crop, setCropState] = useState<Point>({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [rotation, setRotation] = useState(0);
+  const [crop, setCropState] = useState<Point>(() => ({
+    x: savedCrop?.x ?? 0,
+    y: savedCrop?.y ?? 0,
+  }));
+  const [zoom, setZoom] = useState(savedCrop?.zoom ?? 1);
+  const [rotation, setRotation] = useState(savedCrop?.rotation ?? 0);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [imageResolution, setImageResolution] = useState<{ width: number; height: number } | null>(
     null,
   );
-
-  useEffect(() => {
-    if (crops[variantKey]) {
-      const saved = crops[variantKey]!;
-      setCropState({ x: saved.x, y: saved.y });
-      setZoom(saved.zoom);
-      setRotation(saved.rotation);
-    }
-  }, [crops, variantKey]);
 
   useEffect(() => {
     let isMounted = true;
@@ -81,8 +76,9 @@ export function CropperWorkspace({
     }
   };
 
-  const handleCropComplete = (croppedArea: Area, croppedAreaPixels: Area) => {
-    setCroppedAreaPixels(croppedAreaPixels);
+  const invalidateCrop = () => {
+    // Resize measurements arrive before the cropper publishes updated coordinates.
+    setCroppedAreaPixels(null);
   };
 
   const handleSave = async () => {
@@ -158,7 +154,8 @@ export function CropperWorkspace({
           rotation={rotation}
           aspect={aspect}
           onCropChange={setCropState}
-          onCropComplete={handleCropComplete}
+          setMediaSize={invalidateCrop}
+          onCropComplete={(_, pixels) => setCroppedAreaPixels(pixels)}
           onZoomChange={setZoom}
           onRotationChange={setRotation}
           showGrid={true}
@@ -208,7 +205,12 @@ export function CropperWorkspace({
           <Separator />
 
           <div className="flex flex-1 flex-col gap-8">
-            <ZoomControl zoom={zoom} onZoomChange={setZoom} onZoom1to1={handleZoom1to1} />
+            <ZoomControl
+              zoom={zoom}
+              onZoomChange={setZoom}
+              onZoom1to1={handleZoom1to1}
+              canZoom1to1={croppedAreaPixels !== null}
+            />
             <RotationControl rotation={rotation} onRotationChange={setRotation} />
             <p className="mt-auto space-x-2 text-center text-sm text-muted-foreground">
               <span>
@@ -238,7 +240,7 @@ export function CropperWorkspace({
           <nav aria-label="Cropper Actions" className="flex flex-col gap-3">
             <Button
               onClick={handleSave}
-              disabled={isProcessing || isPending}
+              disabled={!croppedAreaPixels || isProcessing || isPending}
               size="lg"
               className="w-full text-base"
             >

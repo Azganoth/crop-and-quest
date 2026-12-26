@@ -8,13 +8,17 @@ Use the versions declared in `package.json`.
 
 You will need:
 
-- Node.js
-- pnpm
+- Node.js 24 or 26 LTS. CI uses the current LTS release.
+- The pnpm version pinned in `package.json`.
+
+Install Corepack if your Node.js installation does not include it.
 
 ```bash
 corepack enable
 pnpm install
 ```
+
+For VS Code, install the native language service extension to use the workspace's TypeScript 7 version. [TypeScript 7 extension](https://marketplace.visualstudio.com/items?itemName=TypeScriptTeam.native-preview)
 
 ## Commands
 

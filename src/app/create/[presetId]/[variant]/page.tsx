@@ -42,6 +42,7 @@ export default function CropVariantPage({
 
   return (
     <CropperWorkspace
+      key={`${preset.id}/${variantKey}/${imageUrl}`}
       preset={preset}
       variant={variant}
       variantIndex={variantIndex}

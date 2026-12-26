@@ -2,7 +2,8 @@
   "files.associations": {
     "*.css": "tailwindcss"
   },
-  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.experimental.useTsgo": true,
+  "js/ts.tsdk.path": "./node_modules/typescript",
   "oxc.path.oxfmt": "node_modules/.bin/oxfmt",
   "oxc.path.oxlint": "node_modules/.bin/oxlint",
 

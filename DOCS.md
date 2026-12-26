@@ -36,6 +36,7 @@ flowchart TD
    - Optional variants can be bypassed using a "Skip" action. Skipped variants are omitted from the Review screen and the final ZIP archive; they do not block ZIP Export.
    - Browser back/forward navigation should be gracefully handled by the router to preserve `PortraitSession` state without resetting the crop progress.
    - User can pan, zoom, and position the image. The cropping UI must be responsive and optimized for mobile touch gestures.
+   - After a resize, Save and 1:1 zoom wait for crop coordinates that match the visible crop.
    - If the source image is smaller than the required variant dimensions, upscaling is permitted but should display a subtle quality warning. If the user zooms out causing the image to not fully fill the crop box, the canvas export must use a solid black background fill to prevent transparency artifacts in formats lacking alpha channels.
 
 3. **Review**
