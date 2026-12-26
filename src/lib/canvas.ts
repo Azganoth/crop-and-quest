@@ -21,6 +21,23 @@ export function degreesToRadians(degreeValue: number): number {
   return (degreeValue * Math.PI) / 180;
 }
 
+interface RenderedPortrait {
+  download: Blob;
+  preview?: Blob;
+}
+
+const encodeCanvas = (canvas: HTMLCanvasElement, type: string, quality?: number) =>
+  new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob?.type === type) resolve(blob);
+        else reject(new Error(`Could not encode a portrait as ${type}`));
+      },
+      type,
+      quality,
+    );
+  });
+
 export async function exportCroppedImage(
   imageSrc: string,
   pixelCrop: CropArea,
@@ -29,7 +46,7 @@ export async function exportCroppedImage(
   variantHeight: number,
   format: PortraitVariant["format"] = "png",
   quality = 1.0,
-): Promise<string> {
+): Promise<RenderedPortrait> {
   const image = await loadImageFromUrl(imageSrc);
 
   const bBoxWidth =
@@ -72,26 +89,16 @@ export async function exportCroppedImage(
     variantHeight,
   );
 
-  const { promise, resolve, reject } = Promise.withResolvers<string>();
-
   if (format === "bmp") {
     const imageData = ctx.getImageData(0, 0, variantWidth, variantHeight);
-    const blob = encodeBMP(imageData);
-    resolve(URL.createObjectURL(blob));
-  } else if (format === "tga") {
-    const imageData = ctx.getImageData(0, 0, variantWidth, variantHeight);
-    const blob = encodeTGA(imageData);
-    resolve(URL.createObjectURL(blob));
-  } else {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) reject(new Error("Canvas export is empty"));
-        else resolve(URL.createObjectURL(blob));
-      },
-      `image/${format}`,
-      quality,
-    );
+    return { download: encodeBMP(imageData) };
   }
 
-  return promise;
+  if (format === "tga") {
+    const imageData = ctx.getImageData(0, 0, variantWidth, variantHeight);
+    // The canvas provides a browser-readable preview of the same TGA crop.
+    return { download: encodeTGA(imageData), preview: await encodeCanvas(canvas, "image/png") };
+  }
+
+  return { download: await encodeCanvas(canvas, `image/${format}`, quality) };
 }

@@ -11,7 +11,9 @@ export default function ReviewPage({ params }: { params: Promise<{ presetId: str
   const { presetId } = use(params);
   const { preset, isLoading } = usePresetResolver(presetId);
   const router = useRouter();
-  const { imageUrl } = usePortraitStore();
+  const imageUrl = usePortraitStore((state) =>
+    state.presetId === presetId ? state.imageUrl : null,
+  );
 
   useEffect(() => {
     if (!isLoading && !preset) {

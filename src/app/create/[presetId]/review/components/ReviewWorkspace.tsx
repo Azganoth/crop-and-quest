@@ -27,7 +27,8 @@ import { Separator } from "@/components/ui/Separator";
 import { Switch } from "@/components/ui/Switch";
 import { Preset } from "@/data/presets";
 import { useMounted } from "@/hooks/useMounted";
-import { generatePresetZip, resolveVariantFilename, triggerDownload } from "@/lib/export";
+import { generatePresetZip, triggerDownload } from "@/lib/export";
+import { resolveVariantFilename } from "@/lib/filenames";
 import { usePortraitStore } from "@/store/usePortraitStore";
 import { useSettingsStore } from "@/store/useSettingsStore";
 import { ROUTES } from "@/lib/routes";
@@ -46,6 +47,12 @@ export function ReviewWorkspace({ preset }: { preset: Preset }) {
   const [isPending, startTransition] = useTransition();
   const { isUniformMode, setUniformMode } = useSettingsStore();
   const isMounted = useMounted();
+  const completedCount = preset.variants.filter(
+    (variant) => crops[variant.key]?.croppedBlobUrl,
+  ).length;
+  const canDownloadAll =
+    completedCount > 0 &&
+    preset.variants.every((variant) => variant.optional || crops[variant.key]?.croppedBlobUrl);
 
   const portraitNameSchema = useMemo(
     () => buildPortraitNameSchema(preset.exportConfig.maxLength || 50),
@@ -104,7 +111,7 @@ export function ReviewWorkspace({ preset }: { preset: Preset }) {
             Review <span className="underline underline-offset-4">{preset.name}</span> Portraits
           </h1>
           <p className="mt-1 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-            {Object.keys(crops).length} of {preset.variants.length} completed
+            {completedCount} of {preset.variants.length} completed
           </p>
         </div>
         <Button variant="outline" onClick={handleStartOver} disabled={isPending}>
@@ -115,23 +122,31 @@ export function ReviewWorkspace({ preset }: { preset: Preset }) {
       <div className="mt-6 flex flex-wrap items-start justify-center gap-8">
         {preset.variants
           .toSorted((a, b) => a.height - b.height)
-          .map((variant) => (
-            <PortraitPreviewCard
-              key={variant.key}
-              presetId={preset.id}
-              variant={variant}
-              cropUrl={crops[variant.key]?.croppedBlobUrl}
-              isUniformMode={isUniformMode}
-              onDownload={(cropUrl) => {
-                const result = v.safeParse(portraitNameSchema, form.state.values);
-                const safeName = result.success
-                  ? result.output.portraitName
-                  : preset.exportConfig.defaultName;
-                const filename = resolveVariantFilename(variant, safeName);
-                triggerDownload(cropUrl, filename);
-              }}
-            />
-          ))}
+          .map((variant) => {
+            const crop = crops[variant.key];
+            const downloadUrl = crop?.croppedBlobUrl;
+            return (
+              <PortraitPreviewCard
+                key={variant.key}
+                presetId={preset.id}
+                variant={variant}
+                previewUrl={crop?.previewUrl ?? downloadUrl}
+                isUniformMode={isUniformMode}
+                onDownload={
+                  downloadUrl
+                    ? () => {
+                        const result = v.safeParse(portraitNameSchema, form.state.values);
+                        const safeName = result.success
+                          ? result.output.portraitName
+                          : preset.exportConfig.defaultName;
+                        const filename = resolveVariantFilename(variant, safeName);
+                        triggerDownload(downloadUrl, filename);
+                      }
+                    : undefined
+                }
+              />
+            );
+          })}
       </div>
       <Field
         orientation="horizontal"
@@ -171,7 +186,7 @@ export function ReviewWorkspace({ preset }: { preset: Preset }) {
               )}
             </form.AppField>
             <FormSubmitButton
-              disabled={Object.keys(crops).length !== preset.variants.length}
+              disabled={!canDownloadAll}
               size="lg"
               className="w-full shadow-lg md:w-auto"
             >

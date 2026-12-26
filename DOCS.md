@@ -24,8 +24,8 @@ flowchart TD
 ```
 
 1. **Select Image**
-   - User uploads a local PNG, JPEG, or WebP image (max 10MB and max 4096x4096 resolution to prevent canvas memory issues).
-   - The application creates a local object URL for preview and editing.
+   - The keyboard-accessible picker and drop area accept a local PNG, JPEG, or WebP file up to 10 MB and 4,096 pixels per side.
+   - The application decodes the image and checks its dimensions before starting the editor session. The validated local object URL is reused by the cropper.
    - Changing the source image mid-session resets all existing crops to prevent coordinate mismatch.
    - Unsupported formats via drag-and-drop, or corrupted/0-byte images, must trigger an explicit validation error. Dragged items must be validated as local files; cross-origin image URLs must be rejected to prevent CORS tainted canvas errors.
 
@@ -34,7 +34,7 @@ flowchart TD
    - Source images must have their EXIF orientation normalized before being passed to the cropper and canvas to prevent rotation mismatch.
    - Each crop is constrained to the variant's aspect ratio.
    - Optional variants can be bypassed using a "Skip" action. Skipped variants are omitted from the Review screen and the final ZIP archive; they do not block ZIP Export.
-   - Browser back/forward navigation should be gracefully handled by the router to preserve `PortraitSession` state without resetting the crop progress.
+   - Browser back and forward navigation preserve crop progress for the active preset.
    - User can pan, zoom, and position the image. The cropping UI must be responsive and optimized for mobile touch gestures.
    - After a resize, Save and 1:1 zoom wait for crop coordinates that match the visible crop.
    - If the source image is smaller than the required variant dimensions, upscaling is permitted but should display a subtle quality warning. If the user zooms out causing the image to not fully fill the crop box, the canvas export must use a solid black background fill to prevent transparency artifacts in formats lacking alpha channels.
@@ -61,7 +61,7 @@ flowchart TD
 /support                  Donation and support information
 ```
 
-Editor routes share one portrait session through the editor layout. If a user visits a crop or review route without an image, redirect to that preset's select step. Users navigate between variants sequentially, but must complete all non-optional variants to unlock global export.
+The editor keeps one active portrait session. Crop and review routes require an image belonging to the preset in the URL. Otherwise they return the user to that preset's image picker. Users navigate between variants sequentially, but must complete all non-optional variants to unlock global export.
 
 ### Error Scenarios & UX
 
@@ -98,15 +98,15 @@ src/types/                       shared cross-feature types
 ### Runtime Model
 
 - **Image upload**: Browser File API.
-- **Preview**: `URL.createObjectURL`; revoke object URLs when no longer needed.
+- **Preview**: Use local object URLs and revoke them when a source image or crop is replaced, discarded, or cleared. TGA portraits use a PNG preview of the same crop and retain the TGA file for downloads.
 - **Crop UI**: `react-easy-crop`.
 - **Processing**: Render selected crop area to a hidden `<canvas>`. The `<canvas>` must be explicitly hard-sized to the preset variant's exact `width` and `height` to prevent floating-point off-by-one pixel rounding errors. Developers must carefully implement precise matrix transformations when applying `rotation` state to the canvas context to avoid misaligned exports. For iOS Safari devices with strict canvas memory constraints, implement a progressive downscaling fallback if canvas context creation fails.
 - **Export**: Convert canvas output to `Blob` utilizing the variant's `format` property to determine the precise MIME type (e.g., `image/png`). Client-side conversion libraries must be used to support BMP and TGA formats natively.
-- **ZIP Export**: Bundle generated portrait blobs locally with `jszip`. Preset-defined filenames must be strictly sanitized to prevent path traversal or invalid OS characters before ZIP generation.
+- **ZIP Export**: Bundle generated portrait blobs locally with `jszip`. Before creating the archive, reject invalid path components and resolved filenames that collide on case-insensitive filesystems. The export identifies the conflict so an existing preset can be corrected without losing a file.
 
 ### Editor Session State
 
-The editor session is ephemeral and client-side. If the user refreshes the page and the `imageFile` state is lost, the editor routes must gracefully catch this and redirect the user back to the `/create/[presetId]/select` step. Navigating to a new `/create/[presetId]/select` route must completely clear the previous `PortraitSession` to prevent state leakage between game presets.
+The editor session is ephemeral and client-side. If the user refreshes the page and the `imageFile` state is lost, the editor routes return to the image picker. Entering the picker for a different preset clears the previous session. Replacing the image starts a new session with an empty crop list.
 
 Use Zustand for portrait editor session state. Because `imageFile` (File object) is non-serializable, avoid using Zustand DevTools or persistence middlewares for this slice to prevent runtime errors. Do not persist raw user image data by default.
 
@@ -126,6 +126,8 @@ export interface CropState {
   y: number;
   zoom: number;
   rotation: number;
+  croppedBlobUrl?: string;
+  previewUrl?: string;
   croppedAreaPixels?: {
     x: number;
     y: number;
@@ -137,7 +139,7 @@ export interface CropState {
 
 ### Game Presets
 
-Game presets define dimensions, aspect ratios, filenames, and game-specific notes. Presets should be plain TypeScript data that can be imported from server or client components. Note that both `key` and `filename` values inside the `variants` array must be strictly unique within a single preset to prevent state overwrites and ZIP file collisions.
+Game presets define dimensions, aspect ratios, filenames, and game-specific notes. Presets should be plain TypeScript data that can be imported from server or client components. Variant keys must be unique within a preset. Custom presets require each variant to produce a distinct filename for the default portrait name, including the file extension. ZIP export repeats that check with the actual portrait name and the crops being exported.
 
 ```ts
 export interface Preset {

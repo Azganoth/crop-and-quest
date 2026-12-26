@@ -29,6 +29,7 @@ import { Preset, type PortraitExportFormat } from "@/data/presets";
 import { getAspectRatioString } from "@/lib/math";
 import { ROUTES } from "@/lib/routes";
 import { useCustomPresetsStore } from "@/store/useCustomPresetsStore";
+import { revalidateLogic } from "@tanstack/react-form";
 import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -61,7 +62,7 @@ export function CustomPresetForm({
             height: v.height.toString(),
             format: v.format,
             filename: v.filename,
-            optional: false,
+            optional: v.optional ?? false,
           }))
         : [getDefaultVariant()],
     }),
@@ -70,8 +71,9 @@ export function CustomPresetForm({
 
   const form = useAppForm({
     defaultValues,
+    validationLogic: revalidateLogic(),
     validators: {
-      onSubmit: presetInputSchema,
+      onDynamic: presetInputSchema,
     },
     onSubmit: ({ value }) => {
       const parsedValue = v.parse(presetInputSchema, value);
@@ -79,42 +81,16 @@ export function CustomPresetForm({
 
       const newPreset: Preset = {
         id: presetId,
-        name: value.name,
+        name: parsedValue.name,
         exportConfig: {
           wrapInFolder: parsedValue.wrapInFolder,
-          defaultName: parsedValue.defaultName || "custom_portrait",
+          defaultName: parsedValue.defaultName,
           maxLength: parsedValue.maxLength,
         },
-        variants: parsedValue.variants.map((v, i) => {
-          let finalFilename = v.filename;
-          if (finalFilename.endsWith(`.${v.format}`)) {
-            finalFilename = finalFilename.slice(0, -(v.format.length + 1));
-          }
-
-          if (parsedValue.wrapInFolder) {
-            finalFilename = finalFilename.replace(/\{name\}/g, "").trim();
-            if (!finalFilename) {
-              finalFilename = v.label.replace(/[^a-zA-Z0-9.\-_ ]/g, "").replace(/\s+/g, "_");
-            }
-          } else {
-            if (finalFilename) {
-              if (!finalFilename.includes("{name}")) {
-                finalFilename = `{name}${finalFilename}`;
-              }
-            } else {
-              finalFilename = `{name}`;
-            }
-          }
-
-          return {
-            key: `variant-${i}`,
-            label: v.label,
-            width: v.width,
-            height: v.height,
-            format: v.format,
-            filename: finalFilename,
-          };
-        }),
+        variants: parsedValue.variants.map((variant, index) => ({
+          ...variant,
+          key: `variant-${index}`,
+        })),
       };
 
       if (isEditMode && initialData) {
@@ -414,7 +390,10 @@ export function CustomPresetForm({
 
           <FormGlobalError>
             {(errors) => (
-              <Panel className="border-destructive/50 bg-destructive/10 p-4 text-center">
+              <Panel
+                role="alert"
+                className="border-destructive/50 bg-destructive/10 p-4 text-center"
+              >
                 <p className="font-medium text-destructive">{errors.join(", ")}</p>
               </Panel>
             )}

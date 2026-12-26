@@ -13,6 +13,7 @@ export interface CropState {
   zoom: number;
   rotation: number;
   croppedBlobUrl?: string;
+  previewUrl?: string;
   croppedAreaPixels?: CropArea;
 }
 
@@ -24,11 +25,20 @@ export interface PortraitSession {
   imageUrl: string | null;
   crops: Partial<CropStateMap>;
 
-  setPresetId: (id: string) => void;
-  setImage: (file: File) => void;
+  startSession: (presetId: string, imageFile: File, imageUrl: string) => void;
   setCrop: (variantKey: string, crop: CropState) => void;
   clearSession: () => void;
 }
+
+const releaseCrop = (crop: CropState | undefined) => {
+  if (crop?.croppedBlobUrl) URL.revokeObjectURL(crop.croppedBlobUrl);
+  if (crop?.previewUrl) URL.revokeObjectURL(crop.previewUrl);
+};
+
+const releaseSession = ({ imageUrl, crops }: PortraitSession) => {
+  if (imageUrl) URL.revokeObjectURL(imageUrl);
+  Object.values(crops).forEach(releaseCrop);
+};
 
 export const usePortraitStore = create<PortraitSession>((set, get) => ({
   presetId: "",
@@ -36,29 +46,14 @@ export const usePortraitStore = create<PortraitSession>((set, get) => ({
   imageUrl: null,
   crops: {},
 
-  setPresetId: (id) => set({ presetId: id }),
-
-  setImage: (file) => {
-    const currentUrl = get().imageUrl;
-    if (currentUrl) {
-      URL.revokeObjectURL(currentUrl);
-    }
-
-    const newUrl = URL.createObjectURL(file);
-
-    set({
-      imageFile: file,
-      imageUrl: newUrl,
-      crops: {},
-    });
+  startSession: (presetId, imageFile, imageUrl) => {
+    releaseSession(get());
+    set({ presetId, imageFile, imageUrl, crops: {} });
   },
 
   setCrop: (variantKey, crop) =>
     set((state) => {
-      const previousCrop = state.crops[variantKey];
-      if (previousCrop?.croppedBlobUrl) {
-        URL.revokeObjectURL(previousCrop.croppedBlobUrl);
-      }
+      releaseCrop(state.crops[variantKey]);
       return {
         crops: {
           ...state.crops,
@@ -68,16 +63,7 @@ export const usePortraitStore = create<PortraitSession>((set, get) => ({
     }),
 
   clearSession: () => {
-    const state = get();
-    if (state.imageUrl) {
-      URL.revokeObjectURL(state.imageUrl);
-    }
-    Object.values(state.crops).forEach((crop) => {
-      if (crop?.croppedBlobUrl) {
-        URL.revokeObjectURL(crop.croppedBlobUrl);
-      }
-    });
-
+    releaseSession(get());
     set({
       presetId: "",
       imageFile: null,

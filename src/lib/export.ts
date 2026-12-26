@@ -1,51 +1,54 @@
-import type { PortraitVariant } from "@/data/presets";
-import { Preset } from "@/data/presets";
-import { CropState } from "@/store/usePortraitStore";
+import type { Preset } from "@/data/presets";
+import type { CropState } from "@/store/usePortraitStore";
 import JSZip from "jszip";
-
-export function resolveVariantFilename(variant: PortraitVariant, portraitName: string): string {
-  return `${variant.filename.replace("{name}", portraitName)}.${variant.format}`;
-}
+import { findDuplicateFilename, isValidFilename, resolveVariantFilename } from "./filenames";
 
 export async function generatePresetZip(
   preset: Preset,
   crops: Record<string, CropState | undefined>,
   portraitName: string,
 ): Promise<Blob> {
-  const zip = new JSZip();
-
-  const fetchPromises = preset.variants.map(async (variant) => {
-    const crop = crops[variant.key];
-    if (!crop || !crop.croppedBlobUrl) {
+  const entries = preset.variants.flatMap((variant) => {
+    const cropUrl = crops[variant.key]?.croppedBlobUrl;
+    if (!cropUrl) {
       if (!variant.optional) {
         throw new Error(`Missing required variant: ${variant.label}`);
       }
-      return null;
+      return [];
     }
 
-    const response = await fetch(crop.croppedBlobUrl);
-    if (!response.ok) throw new Error(`Failed to fetch blob for ${variant.key}`);
-    const blob = await response.blob();
-    return { variant, blob };
-  });
-
-  const results = await Promise.allSettled(fetchPromises);
-
-  for (const result of results) {
-    if (result.status === "rejected") {
-      console.error(result.reason);
-      // We throw on the first rejection to ensure the generated ZIP is not silently corrupted.
+    const filename = resolveVariantFilename(variant, portraitName);
+    if (!isValidFilename(filename)) {
       throw new Error(
-        `Failed to process variant: ${result.reason instanceof Error ? result.reason.message : "Unknown error"}`,
+        `The filename for "${variant.label}" is invalid. Edit the preset or change the portrait name.`,
       );
     }
+    return [{ filename, cropUrl }];
+  });
 
-    if (result.value) {
-      const { variant, blob } = result.value;
-      const filename = resolveVariantFilename(variant, portraitName);
-      const zipPath = preset.exportConfig.wrapInFolder ? `${portraitName}/${filename}` : filename;
-      zip.file(zipPath, blob);
-    }
+  const duplicate = findDuplicateFilename(entries.map(({ filename }) => filename));
+  if (duplicate) {
+    throw new Error(
+      `More than one portrait would be named "${duplicate}". Give the variants different filenames in the preset.`,
+    );
+  }
+
+  const folder = preset.exportConfig.wrapInFolder ? portraitName : null;
+  if (folder !== null && !isValidFilename(folder)) {
+    throw new Error("The portrait name cannot be used as a folder name. Choose a different name.");
+  }
+
+  const files = await Promise.all(
+    entries.map(async ({ filename, cropUrl }) => {
+      const response = await fetch(cropUrl);
+      if (!response.ok) throw new Error(`Could not read "${filename}". Crop the variant again.`);
+      return { filename, blob: await response.blob() };
+    }),
+  );
+
+  const zip = new JSZip();
+  for (const { filename, blob } of files) {
+    zip.file(folder === null ? filename : `${folder}/${filename}`, blob);
   }
 
   try {

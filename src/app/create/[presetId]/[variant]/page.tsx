@@ -24,14 +24,15 @@ export default function CropVariantPage({
   const variant = variantIndex >= 0 ? preset!.variants[variantIndex] : undefined;
   const nextVariant = preset?.variants[variantIndex + 1];
 
-  const { imageUrl } = usePortraitStore();
+  const imageUrl = usePortraitStore((state) =>
+    state.presetId === presetId ? state.imageUrl : null,
+  );
 
   useEffect(() => {
-    if (!isLoading && !preset) {
+    if (isLoading) return;
+    if (!preset) {
       router.replace(ROUTES.home);
-    } else if (preset && !variant) {
-      router.replace(ROUTES.create.select(preset.id));
-    } else if (!imageUrl) {
+    } else if (!variant || !imageUrl) {
       router.replace(ROUTES.create.select(presetId));
     }
   }, [preset, isLoading, variant, imageUrl, router, presetId]);

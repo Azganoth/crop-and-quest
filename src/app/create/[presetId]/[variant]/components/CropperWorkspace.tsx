@@ -10,7 +10,7 @@ import { ROUTES } from "@/lib/routes";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Cropper, { Area, Point } from "react-easy-crop";
 import { RotationControl } from "./RotationControl";
 import { MAX_ZOOM, ZoomControl } from "./ZoomControl";
@@ -48,23 +48,24 @@ export function CropperWorkspace({
   const [rotation, setRotation] = useState(savedCrop?.rotation ?? 0);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const isActive = useRef(false);
   const [isPending, startTransition] = useTransition();
   const [imageResolution, setImageResolution] = useState<{ width: number; height: number } | null>(
     null,
   );
 
   useEffect(() => {
-    let isMounted = true;
+    isActive.current = true;
     const img = new Image();
     img.onload = () => {
-      if (isMounted) {
+      if (isActive.current) {
         setImageResolution({ width: img.naturalWidth, height: img.naturalHeight });
       }
     };
     img.src = imageUrl;
 
     return () => {
-      isMounted = false;
+      isActive.current = false;
     };
   }, [imageUrl]);
 
@@ -85,7 +86,7 @@ export function CropperWorkspace({
     if (!imageUrl || !croppedAreaPixels) return;
     try {
       setIsProcessing(true);
-      const croppedBlobUrl = await exportCroppedImage(
+      const { download, preview } = await exportCroppedImage(
         imageUrl,
         croppedAreaPixels,
         rotation,
@@ -95,13 +96,19 @@ export function CropperWorkspace({
         variant.quality,
       );
 
+      const session = usePortraitStore.getState();
+      if (!isActive.current || session.presetId !== preset.id || session.imageUrl !== imageUrl) {
+        return;
+      }
+
       setCrop(variantKey, {
         x: crop.x,
         y: crop.y,
         zoom,
         rotation,
         croppedAreaPixels,
-        croppedBlobUrl,
+        croppedBlobUrl: URL.createObjectURL(download),
+        previewUrl: preview ? URL.createObjectURL(preview) : undefined,
       });
 
       startTransition(() => {
@@ -115,7 +122,7 @@ export function CropperWorkspace({
       });
     } catch (e) {
       console.error(e);
-      alert("Failed to process the image. Please try a different image.");
+      if (isActive.current) alert("Failed to process the image. Please try a different image.");
     } finally {
       setIsProcessing(false);
     }

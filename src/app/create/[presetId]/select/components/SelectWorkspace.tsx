@@ -2,13 +2,16 @@
 
 import { Panel } from "@/components/ui/Panel";
 import { Preset } from "@/data/presets";
+import { loadImageFromUrl } from "@/lib/canvas";
 import { usePortraitStore } from "@/store/usePortraitStore";
 import { ROUTES } from "@/lib/routes";
 import { Image as ImageIcon, ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_IMAGE_DIMENSION = 4096;
+const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 interface SelectWorkspaceProps {
   preset: Preset;
@@ -16,13 +19,24 @@ interface SelectWorkspaceProps {
 
 export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
   const router = useRouter();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingImageUrl = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isCheckingImage, setIsCheckingImage] = useState(false);
+  const [isOpeningEditor, startTransition] = useTransition();
+  const startSession = usePortraitStore((state) => state.startSession);
 
-  const { setPresetId, setImage } = usePortraitStore();
+  const discardPendingImage = useCallback(() => {
+    if (pendingImageUrl.current) URL.revokeObjectURL(pendingImageUrl.current);
+    pendingImageUrl.current = null;
+  }, []);
 
-  const handleFile = (file: File | undefined | null) => {
-    setError(null);
+  useEffect(() => discardPendingImage, [discardPendingImage]);
+
+  const handleFile = async (file: File | undefined, dropError?: string) => {
+    if (isOpeningEditor) return;
+    discardPendingImage();
+    setError(dropError ?? null);
+    setIsCheckingImage(false);
     if (!file) return;
 
     if (file.size === 0) {
@@ -34,8 +48,6 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
       setError("File is too large. Maximum size is 10MB.");
       return;
     }
-
-    const validTypes = ["image/png", "image/jpeg", "image/webp"];
 
     if (
       file.type === "image/heic" ||
@@ -49,38 +61,51 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
       return;
     }
 
-    if (!validTypes.includes(file.type)) {
+    if (!ACCEPTED_TYPES.includes(file.type)) {
       setError("Unsupported file format. Please select a PNG, JPEG, or WebP image.");
       return;
     }
 
-    setPresetId(preset.id);
-    setImage(file);
+    const firstVariant = preset.variants[0];
+    if (!firstVariant) return;
 
-    if (preset.variants.length > 0) {
-      const firstVariant = preset.variants[0].key;
-      router.push(ROUTES.create.crop(preset.id, firstVariant));
+    const imageUrl = URL.createObjectURL(file);
+    pendingImageUrl.current = imageUrl;
+    setIsCheckingImage(true);
+
+    try {
+      const image = await loadImageFromUrl(imageUrl);
+      if (pendingImageUrl.current !== imageUrl) return;
+
+      if (Math.max(image.naturalWidth, image.naturalHeight) > MAX_IMAGE_DIMENSION) {
+        setError("The image is too large. Its width and height must each be 4,096 pixels or less.");
+        return;
+      }
+
+      startSession(preset.id, file, imageUrl);
+      pendingImageUrl.current = null;
+      setIsCheckingImage(false);
+      startTransition(() => router.push(ROUTES.create.crop(preset.id, firstVariant.key)));
+    } catch {
+      if (pendingImageUrl.current === imageUrl) {
+        setError("This image could not be opened. Try a different PNG, JPEG, or WebP file.");
+      }
+    } finally {
+      if (pendingImageUrl.current === imageUrl) {
+        discardPendingImage();
+        setIsCheckingImage(false);
+      }
     }
   };
 
   const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
 
-    const uri = e.dataTransfer.getData("text/uri-list");
-    if (uri && e.dataTransfer.files.length === 0) {
-      setError(
-        "Cross-origin image links are not supported to prevent security errors. Please save the image to your device and load the local file.",
-      );
-      return;
-    }
-
-    const file = e.dataTransfer.files?.[0];
-    if (!file && !uri) {
-      setError("Please drop a valid image file.");
-      return;
-    }
-
-    handleFile(file);
+    const file = e.dataTransfer.files[0];
+    const dropError = e.dataTransfer.getData("text/uri-list")
+      ? "Save the linked image to your device, then select the local file."
+      : "Please drop a valid image file.";
+    void handleFile(file, file ? undefined : dropError);
   };
 
   return (
@@ -103,31 +128,48 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
         </header>
         <label
           htmlFor="file-upload"
-          className="group relative flex w-full cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-muted-foreground/25 bg-muted/20 py-16 transition-all hover:border-primary/50 hover:bg-muted/40"
+          className="group relative flex w-full cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-muted-foreground/25 bg-muted/20 py-16 transition-all focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/50 hover:bg-muted/40"
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
         >
           <input
             id="file-upload"
             type="file"
-            ref={fileInputRef}
-            className="hidden"
-            accept="image/png, image/jpeg, image/webp"
-            onChange={(e) => handleFile(e.target.files?.[0])}
+            className="sr-only"
+            disabled={isOpeningEditor}
+            aria-label="Choose an image"
+            aria-describedby={error ? "image-requirements image-error" : "image-requirements"}
+            aria-invalid={!!error}
+            accept={ACCEPTED_TYPES.join(",")}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (file) void handleFile(file);
+            }}
           />
           <div className="mb-4 transition-transform group-hover:scale-110">
             <ImagePlus className="size-8 text-muted-foreground transition-colors group-hover:text-primary" />
           </div>
-          <h3 className="mb-1 font-semibold">Click to browse</h3>
+          <span className="mb-1 font-semibold">Choose an image</span>
           <p className="text-muted-foreground">or drag and drop an image here</p>
-          <div className="mt-6 flex items-center gap-2 text-muted-foreground">
+          <div
+            id="image-requirements"
+            className="mt-6 flex items-center gap-2 text-muted-foreground"
+          >
             <ImageIcon className="size-4" />
-            <span>Supports PNG, JPEG, WEBP (Max 10MB)</span>
+            <span>PNG, JPEG, or WebP. Up to 10 MB and 4,096 pixels per side.</span>
           </div>
         </label>
 
+        {(isCheckingImage || isOpeningEditor) && (
+          <p role="status">{isCheckingImage ? "Checking image…" : "Opening crop editor…"}</p>
+        )}
         {error && (
-          <div className="mt-6 w-full border border-destructive/30 bg-destructive/15 p-4 text-sm text-destructive">
+          <div
+            id="image-error"
+            role="alert"
+            className="mt-6 w-full border border-destructive/30 bg-destructive/15 p-4 text-sm text-destructive"
+          >
             {error}
           </div>
         )}

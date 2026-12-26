@@ -9,15 +9,15 @@ import Link from "next/link";
 interface PortraitPreviewCardProps {
   presetId: string;
   variant: PortraitVariant;
-  cropUrl?: string;
+  previewUrl?: string;
   isUniformMode?: boolean;
-  onDownload?: (cropUrl: string) => void;
+  onDownload?: () => void;
 }
 
 export function PortraitPreviewCard({
   presetId,
   variant,
-  cropUrl,
+  previewUrl,
   isUniformMode,
   onDownload,
 }: PortraitPreviewCardProps) {
@@ -42,19 +42,19 @@ export function PortraitPreviewCard({
         }
       >
         <div className="pointer-events-none absolute inset-0 z-20 shadow-[inset_0_0_40px_rgba(0,0,0,0.5)]" />
-        {cropUrl && (
+        {previewUrl && (
           <>
             <div
               className="absolute inset-0 scale-110 bg-cover bg-center opacity-40 blur-2xl transition-opacity duration-500 group-hover:opacity-60"
-              style={{ backgroundImage: `url(${cropUrl})` }}
+              style={{ backgroundImage: `url(${previewUrl})` }}
             />
             <div className="absolute inset-0 bg-black/20" />
           </>
         )}
 
-        {cropUrl ? (
+        {previewUrl ? (
           <Image
-            src={cropUrl}
+            src={previewUrl}
             alt={variant.label}
             width={variant.width}
             height={variant.height}
@@ -94,7 +94,7 @@ export function PortraitPreviewCard({
           </span>
         </div>
 
-        {cropUrl && (
+        {previewUrl && (
           <div className="mt-1 flex gap-3">
             <Button variant="outline" asChild>
               <Link href={ROUTES.create.crop(presetId, variant.key, { singleEdit: true })}>
@@ -103,13 +103,7 @@ export function PortraitPreviewCard({
               </Link>
             </Button>
             {onDownload && (
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => {
-                  onDownload(cropUrl);
-                }}
-              >
+              <Button variant="outline" className="flex-1" onClick={onDownload}>
                 <Download className="mr-1 size-5 shrink-0" />
                 <span className="truncate">Download</span>
               </Button>
