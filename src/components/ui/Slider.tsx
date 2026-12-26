@@ -6,6 +6,8 @@ import { useMemo } from "react";
 
 function Slider({
   className,
+  "aria-label": label,
+  "aria-valuetext": valueText,
   defaultValue,
   value,
   min = 0,
@@ -32,7 +34,7 @@ function Slider({
     >
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="relative grow overflow-hidden rounded-full bg-muted data-horizontal:h-2 data-horizontal:w-full data-vertical:h-full data-vertical:w-2"
+        className="relative grow overflow-hidden rounded-full bg-input data-horizontal:h-2 data-horizontal:w-full data-vertical:h-full data-vertical:w-2"
       >
         <SliderPrimitive.Range
           data-slot="slider-range"
@@ -41,6 +43,8 @@ function Slider({
       </SliderPrimitive.Track>
       {Array.from({ length: _values.length }, (_, index) => (
         <SliderPrimitive.Thumb
+          aria-label={label}
+          aria-valuetext={valueText}
           data-slot="slider-thumb"
           key={index}
           className="relative block size-5 shrink-0 rounded-full border-2 border-primary bg-background shadow-sm ring-offset-background transition-colors select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"

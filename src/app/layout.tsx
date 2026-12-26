@@ -1,11 +1,14 @@
+import { SessionProtector } from "@/components/layout/SessionProtector";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { cn } from "@/lib/cn";
 import type { Metadata } from "next";
-import { Cinzel, Geist_Mono, Lora } from "next/font/google";
+import { Cinzel, Geist, Geist_Mono, Lora } from "next/font/google";
 import "./globals.css";
+
+const fontUI = Geist({ variable: "--font-ui", subsets: ["latin"] });
 
 const fontLora = Lora({
   variable: "--font-lora",
@@ -41,6 +44,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={cn(
         fontLora.variable,
+        fontUI.variable,
         fontCinzel.variable,
         fontMono.variable,
         "h-full antialiased",
@@ -54,6 +58,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <TooltipProvider delayDuration={300}>
+            <SessionProtector />
             <SiteHeader />
             <main className="flex flex-1 flex-col">{children}</main>
             <SiteFooter />

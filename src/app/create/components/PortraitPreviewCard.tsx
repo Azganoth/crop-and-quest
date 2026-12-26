@@ -1,8 +1,15 @@
 import { Button } from "@/components/ui/Button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/Dialog";
 import type { PortraitVariant } from "@/data/presets";
-import { cn } from "@/lib/cn";
 import { ROUTES } from "@/lib/routes";
-import { Download, Edit2 } from "lucide-react";
+import { Download, Edit2, Expand } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -10,7 +17,8 @@ interface PortraitPreviewCardProps {
   presetId: string;
   variant: PortraitVariant;
   previewUrl?: string;
-  isUniformMode?: boolean;
+  filename?: string;
+  isUniformMode: boolean;
   onDownload?: () => void;
 }
 
@@ -18,98 +26,106 @@ export function PortraitPreviewCard({
   presetId,
   variant,
   previewUrl,
+  filename,
   isUniformMode,
   onDownload,
 }: PortraitPreviewCardProps) {
+  const { width, height, label, key } = variant;
+  const dimensions = `${width}×${height}`;
   return (
     <article
-      className={cn(
-        "flex flex-col overflow-hidden rounded-b-xl border border-border/50 bg-card shadow-sm transition-all",
-        isUniformMode ? "w-85" : "w-fit max-w-full min-w-70",
-      )}
+      id={`portrait-${key}`}
+      tabIndex={-1}
+      className="flex w-full min-w-0 scroll-mt-20 flex-col overflow-hidden rounded-xl border bg-card shadow-sm outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+      style={isUniformMode ? undefined : { maxWidth: Math.max(width + 2, 300) }}
     >
-      <figure
-        className={cn(
-          "group relative flex w-full items-center justify-center overflow-hidden bg-black/10",
-          isUniformMode && "h-80",
-        )}
-        style={
-          isUniformMode
-            ? undefined
-            : {
-                aspectRatio: `${variant.width} / ${variant.height}`,
-              }
-        }
-      >
-        <div className="pointer-events-none absolute inset-0 z-20 shadow-[inset_0_0_40px_rgba(0,0,0,0.5)]" />
-        {previewUrl && (
-          <>
+      {previewUrl ? (
+        <Dialog>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Inspect ${label} at actual size`}
+              className="relative flex w-full items-center justify-center bg-black/85 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            >
+              <Image
+                src={previewUrl}
+                alt={label}
+                width={width}
+                height={height}
+                unoptimized
+                className={isUniformMode ? "h-64 w-full object-contain" : "h-auto max-w-full"}
+              />
+              <span className="absolute right-2 bottom-2 rounded-md bg-black/75 p-2 text-white">
+                <Expand className="size-4" />
+              </span>
+            </button>
+          </DialogTrigger>
+          <DialogContent
+            style={{ width: Math.max(320, width + 32) }}
+            className="max-h-[94dvh] max-w-[94vw] grid-rows-[auto_minmax(0,1fr)] sm:max-w-[94vw]"
+          >
+            <DialogHeader className="min-w-0 pr-9">
+              <DialogTitle className="truncate">{label}</DialogTitle>
+              <DialogDescription>{dimensions} px at actual size</DialogDescription>
+            </DialogHeader>
             <div
-              className="absolute inset-0 scale-110 bg-cover bg-center opacity-40 blur-2xl transition-opacity duration-500 group-hover:opacity-60"
-              style={{ backgroundImage: `url(${previewUrl})` }}
-            />
-            <div className="absolute inset-0 bg-black/20" />
-          </>
-        )}
-
-        {previewUrl ? (
-          <Image
-            src={previewUrl}
-            alt={variant.label}
-            width={variant.width}
-            height={variant.height}
-            unoptimized
-            className={cn(
-              "relative z-10 shadow-2xl transition-transform duration-300 group-hover:scale-(--hover-scale)",
-              isUniformMode && "max-h-full max-w-full object-contain",
-            )}
-            style={
-              isUniformMode
-                ? { "--hover-scale": 1.05 }
-                : {
-                    width: `${variant.width}px`,
-                    height: `${variant.height}px`,
-                    "--hover-scale": 1 + 15 / variant.width,
+              tabIndex={0}
+              aria-label="Full size portrait"
+              role="region"
+              className="max-h-[70dvh] min-w-0 overflow-auto"
+            >
+              <Image
+                src={previewUrl}
+                alt={label}
+                width={width}
+                height={height}
+                unoptimized
+                onLoad={(event) => {
+                  const view = event.currentTarget.parentElement;
+                  if (view) {
+                    view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+                    view.scrollTop = (view.scrollHeight - view.clientHeight) / 2;
                   }
-            }
-          />
-        ) : (
-          <div className="flex flex-col items-center justify-center p-6 text-muted-foreground">
-            <span className="font-semibold">Skipped</span>
-            <Button variant="secondary" size="lg" className="mt-6" asChild>
-              <Link href={ROUTES.create.crop(presetId, variant.key, { singleEdit: true })}>
-                <Edit2 className="mr-1 size-5" />
-                Crop Variant
-              </Link>
-            </Button>
-          </div>
-        )}
-      </figure>
-
-      <div className="flex flex-col gap-3 border-t border-border/50 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-display text-lg font-semibold text-primary">{variant.label}</h3>
-          <span className="shrink-0 rounded-lg bg-secondary px-2 py-1 font-mono text-sm font-medium text-secondary-foreground">
-            {variant.width}×{variant.height}
-          </span>
+                }}
+                className="mx-auto max-w-none"
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : (
+        <p className="flex min-h-28 flex-1 items-center justify-center bg-secondary text-center font-semibold">
+          Required crop missing
+        </p>
+      )}
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <h2 className="font-display text-lg font-bold wrap-anywhere text-highlight">{label}</h2>
+          <span className="font-mono text-sm text-muted-foreground">{dimensions}</span>
         </div>
-
-        {previewUrl && (
-          <div className="mt-1 flex gap-3">
-            <Button variant="outline" asChild>
-              <Link href={ROUTES.create.crop(presetId, variant.key, { singleEdit: true })}>
-                <Edit2 className="mr-1 size-5 shrink-0" />
-                <span className="truncate">Edit</span>
-              </Link>
+        <p className="font-mono text-sm wrap-anywhere">{filename ?? "Check the export name"}</p>
+        <div className="mt-auto flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link
+              href={ROUTES.create.crop(presetId, key, { singleEdit: true })}
+              aria-label={`${previewUrl ? "Edit" : "Crop"} ${label}`}
+            >
+              <Edit2 data-icon="inline-start" />
+              {previewUrl ? "Edit" : "Crop"}
+            </Link>
+          </Button>
+          {previewUrl && (
+            <Button
+              variant="outline"
+              className="flex-1"
+              aria-label={`Download ${label}`}
+              disabled={!onDownload}
+              onClick={onDownload}
+            >
+              <Download data-icon="inline-start" />
+              Download
             </Button>
-            {onDownload && (
-              <Button variant="outline" className="flex-1" onClick={onDownload}>
-                <Download className="mr-1 size-5 shrink-0" />
-                <span className="truncate">Download</span>
-              </Button>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </article>
   );

@@ -9,7 +9,7 @@ interface SettingsState {
 export const useSettingsStore = create<SettingsState>()(
   persist(
     (set) => ({
-      isUniformMode: false,
+      isUniformMode: true,
       setUniformMode: (enabled) => set({ isUniformMode: enabled }),
     }),
     {

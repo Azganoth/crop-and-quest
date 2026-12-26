@@ -52,8 +52,9 @@ test.describe("Cropper Interactivity", () => {
     await select.expectLoaded();
     const image = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
-      canvas.width = 500;
-      canvas.height = 200;
+      // After rotation and resizing, 1:1 must remain within the zoom range.
+      canvas.width = 1250;
+      canvas.height = 500;
       return canvas.toDataURL().split(",")[1];
     });
     await select.fileInput.setInputFiles({
@@ -70,6 +71,7 @@ test.describe("Cropper Interactivity", () => {
       .locator('fieldset:has(legend:has-text("Rotation"))')
       .getByRole("spinbutton");
     await rotation.fill("90");
+    await rotation.blur();
     await expect(cropper.saveBtn).toBeEnabled();
     const actualSizeZoom = page.getByRole("button", { name: "1:1", exact: true });
     const cropArea = page.locator(".reactEasyCrop_CropArea");

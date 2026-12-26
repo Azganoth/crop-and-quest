@@ -1,5 +1,6 @@
 import type { PortraitVariant } from "@/data/presets";
 import type { CropArea } from "@/store/usePortraitStore";
+import { rotatedSize } from "./cropGeometry";
 import { encodeBMP, encodeTGA } from "./encoders";
 
 export function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
@@ -38,6 +39,14 @@ const encodeCanvas = (canvas: HTMLCanvasElement, type: string, quality?: number)
     );
   });
 
+export function isUsableCrop(area: CropArea) {
+  return (
+    [area.x, area.y, area.width, area.height].every(Number.isFinite) &&
+    area.width > 0 &&
+    area.height > 0
+  );
+}
+
 export async function exportCroppedImage(
   imageSrc: string,
   pixelCrop: CropArea,
@@ -47,14 +56,12 @@ export async function exportCroppedImage(
   format: PortraitVariant["format"] = "png",
   quality = 1.0,
 ): Promise<RenderedPortrait> {
+  if (!isUsableCrop(pixelCrop) || !Number.isFinite(rotation)) {
+    throw new Error("The crop is empty. Adjust the image and try again.");
+  }
   const image = await loadImageFromUrl(imageSrc);
 
-  const bBoxWidth =
-    Math.abs(Math.cos(degreesToRadians(rotation)) * image.width) +
-    Math.abs(Math.sin(degreesToRadians(rotation)) * image.height);
-  const bBoxHeight =
-    Math.abs(Math.sin(degreesToRadians(rotation)) * image.width) +
-    Math.abs(Math.cos(degreesToRadians(rotation)) * image.height);
+  const { width: bBoxWidth, height: bBoxHeight } = rotatedSize(image, rotation);
 
   const interCanvas = document.createElement("canvas");
   interCanvas.width = bBoxWidth;

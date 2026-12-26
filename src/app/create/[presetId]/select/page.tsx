@@ -3,7 +3,6 @@
 import { SelectWorkspace } from "@/app/create/[presetId]/select/components/SelectWorkspace";
 import { usePresetResolver } from "@/hooks/usePresetResolver";
 import { ROUTES } from "@/lib/routes";
-import { usePortraitStore } from "@/store/usePortraitStore";
 import { useRouter } from "next/navigation";
 import { use, useEffect } from "react";
 
@@ -15,10 +14,6 @@ export default function SelectPage({ params }: { params: Promise<{ presetId: str
   useEffect(() => {
     if (!isLoading && !preset) {
       router.replace(ROUTES.home);
-    }
-    const session = usePortraitStore.getState();
-    if (preset && session.presetId && session.presetId !== presetId) {
-      session.clearSession();
     }
   }, [preset, presetId, isLoading, router]);
 

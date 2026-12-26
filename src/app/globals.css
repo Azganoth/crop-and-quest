@@ -3,6 +3,12 @@
 
 /* Theme */
 
+/* In landscape on phones, keep one adjustment slider and leave room for Save. */
+@custom-variant roomy {
+  @media (width >= 40rem) and (height >= 36rem) {
+    @slot;
+  }
+}
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -20,6 +26,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
+  --color-highlight: var(--highlight);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -52,8 +59,9 @@
   --accent-foreground: oklch(0.2 0.04 75);
   --destructive: oklch(0.5 0.2 20);
   --border: oklch(0.88 0.02 75);
-  --input: oklch(0.88 0.02 75);
-  --ring: oklch(0.75 0.16 55);
+  --input: oklch(0.64 0.025 75);
+  --highlight: oklch(0.48 0.135 48);
+  --ring: var(--highlight);
 }
 
 .dark {
@@ -73,7 +81,8 @@
   --accent-foreground: oklch(0.9 0.02 270);
   --destructive: oklch(0.6 0.2 20);
   --border: oklch(0.25 0.03 270);
-  --input: oklch(0.25 0.03 270);
+  --input: oklch(0.51 0.035 270);
+  --highlight: var(--primary);
   --ring: oklch(0.75 0.16 55);
 }
 
@@ -82,6 +91,15 @@
     @apply border-border outline-ring/50;
   }
 
+  button,
+  input,
+  [data-slot="button"],
+  [data-slot="field"],
+  [data-slot="slider"],
+  aside,
+  nav {
+    font-family: var(--font-ui), sans-serif;
+  }
   body {
     @apply bg-background text-foreground;
   }
@@ -160,4 +178,38 @@
 /* Components */
 
 @layer components {
+  .view-enter {
+    animation: view-enter 200ms ease-out;
+  }
+  .crop-stage {
+    animation: frame-enter 180ms ease-out;
+  }
+  .step-enter {
+    animation: step-enter 160ms ease-out;
+  }
+}
+@keyframes frame-enter {
+  from {
+    opacity: 0.68;
+  }
+}
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes step-enter {
+  from {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

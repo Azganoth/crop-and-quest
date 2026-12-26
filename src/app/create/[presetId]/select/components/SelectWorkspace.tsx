@@ -1,11 +1,24 @@
 "use client";
 
+import { useMounted } from "@/hooks/useMounted";
 import { Panel } from "@/components/ui/Panel";
 import { Preset } from "@/data/presets";
 import { loadImageFromUrl } from "@/lib/canvas";
 import { usePortraitStore } from "@/store/usePortraitStore";
 import { ROUTES } from "@/lib/routes";
-import { Image as ImageIcon, ImagePlus } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogAction,
+  AlertDialogCancel,
+} from "@/components/ui/AlertDialog";
+import Link from "next/link";
+import { ArrowLeft, ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
@@ -19,12 +32,27 @@ interface SelectWorkspaceProps {
 
 export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
   const router = useRouter();
+  const mounted = useMounted();
+  const fileInput = useRef<HTMLInputElement>(null);
   const pendingImageUrl = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isCheckingImage, setIsCheckingImage] = useState(false);
   const [isOpeningEditor, startTransition] = useTransition();
-  const startSession = usePortraitStore((state) => state.startSession);
 
+  const session = usePortraitStore();
+  const same = session.presetId === preset.id;
+  const next = preset.variants.find((v) => !session.crops[v.key]?.croppedBlobUrl && !v.optional);
+  const resume = next ? ROUTES.create.crop(preset.id, next.key) : ROUTES.create.review(preset.id);
+  const [replacement, setReplacement] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const openEditor = (file: File) => {
+    const url = pendingImageUrl.current;
+    if (!url) return;
+    pendingImageUrl.current = null;
+    setReplacement(null);
+    session.startSession(preset.id, file, url);
+    startTransition(() => router.push(ROUTES.create.crop(preset.id, preset.variants[0].key)));
+  };
   const discardPendingImage = useCallback(() => {
     if (pendingImageUrl.current) URL.revokeObjectURL(pendingImageUrl.current);
     pendingImageUrl.current = null;
@@ -73,6 +101,7 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
     pendingImageUrl.current = imageUrl;
     setIsCheckingImage(true);
 
+    let accepted = false;
     try {
       const image = await loadImageFromUrl(imageUrl);
       if (pendingImageUrl.current !== imageUrl) return;
@@ -82,16 +111,16 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
         return;
       }
 
-      startSession(preset.id, file, imageUrl);
-      pendingImageUrl.current = null;
+      accepted = true;
+      if (Object.keys(session.crops).length) setReplacement(file);
+      else openEditor(file);
       setIsCheckingImage(false);
-      startTransition(() => router.push(ROUTES.create.crop(preset.id, firstVariant.key)));
     } catch {
       if (pendingImageUrl.current === imageUrl) {
         setError("This image could not be opened. Try a different PNG, JPEG, or WebP file.");
       }
     } finally {
-      if (pendingImageUrl.current === imageUrl) {
+      if (pendingImageUrl.current === imageUrl && !accepted) {
         discardPendingImage();
         setIsCheckingImage(false);
       }
@@ -110,34 +139,66 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
 
   return (
     <section
-      aria-label="Upload Artwork"
-      className="flex flex-1 flex-col items-center justify-center p-4"
+      aria-label="Choose artwork"
+      className="view-enter flex flex-1 flex-col items-center justify-center p-4 sm:py-10"
     >
-      <Panel className="w-full max-w-xl items-center p-10 text-center">
+      <Panel className="w-full max-w-xl gap-5 p-5 sm:p-8">
         <header>
-          <h1 className="font-display text-2xl font-bold text-primary">
-            Prepare a portrait for{" "}
-            <span className="capitalize underline decoration-primary/70 underline-offset-4">
-              {preset.name}
-            </span>
+          <Link
+            className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-highlight hover:underline"
+            href={ROUTES.home}
+          >
+            <ArrowLeft className="size-4" />
+            Change game
+          </Link>
+          <h1 className="font-display text-2xl font-bold wrap-anywhere text-highlight">
+            <span className="sr-only">Prepare a portrait for </span>
+            {preset.name}
           </h1>
-          <p className="mt-2 max-w-md text-muted-foreground">
-            Select the base artwork for your character. It will be used to generate all the required
-            portrait variants.
+          <p className="mt-2 text-sm text-muted-foreground">
+            {preset.variants.length} {preset.variants.length === 1 ? "portrait" : "portraits"}
+            {preset.exportConfig.wrapInFolder ? " in one folder" : ""}
           </p>
+          <ul className="mt-3 grid gap-1 text-sm">
+            {preset.variants.map((v) => (
+              <li key={v.key} className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <span className="wrap-anywhere">
+                  {v.label}
+                  {v.optional && " (optional)"}
+                </span>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {v.width}×{v.height} {v.format.toUpperCase()}
+                </span>
+              </li>
+            ))}
+          </ul>
         </header>
+        {same && (
+          <Button asChild>
+            <Link href={resume}>{next ? "Resume cropping" : "Review portraits"}</Link>
+          </Button>
+        )}
         <label
           htmlFor="file-upload"
-          className="group relative flex w-full cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed border-muted-foreground/25 bg-muted/20 py-16 transition-all focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 hover:border-primary/50 hover:bg-muted/40"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={handleDrop}
+          data-dragging={dragging}
+          className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-input bg-muted/30 px-3 py-7 text-center transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-highlight hover:bg-muted data-[dragging=true]:border-highlight data-[dragging=true]:bg-primary/15 sm:py-10 [&>*]:pointer-events-none"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            setDragging(false);
+            handleDrop(e);
+          }}
         >
           <input
             id="file-upload"
+            ref={fileInput}
             type="file"
             className="sr-only"
-            disabled={isOpeningEditor}
-            aria-label="Choose an image"
+            disabled={!mounted || isOpeningEditor}
+            aria-label={same ? "Change artwork" : "Choose an image"}
             aria-describedby={error ? "image-requirements image-error" : "image-requirements"}
             aria-invalid={!!error}
             accept={ACCEPTED_TYPES.join(",")}
@@ -147,33 +208,69 @@ export function SelectWorkspace({ preset }: SelectWorkspaceProps) {
               if (file) void handleFile(file);
             }}
           />
-          <div className="mb-4 transition-transform group-hover:scale-110">
-            <ImagePlus className="size-8 text-muted-foreground transition-colors group-hover:text-primary" />
-          </div>
-          <span className="mb-1 font-semibold">Choose an image</span>
-          <p className="text-muted-foreground">or drag and drop an image here</p>
-          <div
-            id="image-requirements"
-            className="mt-6 flex items-center gap-2 text-muted-foreground"
-          >
-            <ImageIcon className="size-4" />
-            <span>PNG, JPEG, or WebP. Up to 10 MB and 4,096 pixels per side.</span>
-          </div>
+          <ImagePlus className="size-8 text-highlight" />
+          <span className="font-semibold">
+            {dragging ? "Drop artwork here" : same ? "Change artwork" : "Choose an image"}
+          </span>
+          <span className="hidden text-sm text-muted-foreground pointer-fine:inline">
+            or drag a file here
+          </span>
+          <span id="image-requirements" className="text-sm text-balance text-muted-foreground">
+            PNG, JPEG or WebP up to 10 MB and 4,096 pixels per side.
+          </span>
         </label>
-
-        {(isCheckingImage || isOpeningEditor) && (
-          <p role="status">{isCheckingImage ? "Checking image…" : "Opening crop editor…"}</p>
-        )}
-        {error && (
-          <div
-            id="image-error"
-            role="alert"
-            className="mt-6 w-full border border-destructive/30 bg-destructive/15 p-4 text-sm text-destructive"
-          >
-            {error}
-          </div>
-        )}
+        <div className="min-h-14 text-center text-sm">
+          {error ? (
+            <p id="image-error" role="alert" className="text-destructive">
+              {error}
+            </p>
+          ) : (
+            <p role="status" className="text-muted-foreground">
+              {isCheckingImage
+                ? "Checking image…"
+                : isOpeningEditor
+                  ? "Opening editor…"
+                  : "Your artwork stays on this device. All cropping happens in your browser."}
+            </p>
+          )}
+        </div>
       </Panel>
+      <AlertDialog
+        open={!!replacement}
+        onOpenChange={(open) => {
+          if (!open) {
+            discardPendingImage();
+            setReplacement(null);
+          }
+        }}
+      >
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            fileInput.current?.focus();
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {same ? "Replace your artwork?" : "Switch to this game?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Opening this image will discard your current crops. Download any portraits you want to
+              keep first.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (replacement) openEditor(replacement);
+              }}
+            >
+              Discard and continue
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

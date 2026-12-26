@@ -74,4 +74,18 @@ describe("usePortraitStore", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:new-download");
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:new-preview");
   });
+
+  it("keeps the name when skipping a previously saved optional crop, then clears it on replacement", () => {
+    const file = new File(["image"], "test.png", { type: "image/png" });
+    const store = usePortraitStore.getState();
+    store.startSession("preset", file, "blob:first");
+    store.setPortraitName("Marin");
+    store.setCrop("optional", savedCrop);
+    store.removeCrop("optional");
+    expect(usePortraitStore.getState()).toMatchObject({ portraitName: "Marin", crops: {} });
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:download");
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:preview");
+    store.startSession("preset", file, "blob:replacement");
+    expect(usePortraitStore.getState().portraitName).toBeNull();
+  });
 });

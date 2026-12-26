@@ -31,9 +31,11 @@ _Don't see your game? Use the **Custom format** to dial in exact dimensions, or 
 ## Features
 
 - Upload an image from your device
-- Crop, zoom, and position portraits for specific game sizes
+- Search games and saved presets, or create a custom preset with optional sizes
+- Crop, rotate, zoom, and position portraits for specific game sizes
+- Compare fitted previews, inspect actual pixels, and edit individual portraits
 - Export individual portrait files
-- Export all portrait variants as a ZIP
+- Export all included portrait variants as a ZIP and retry the download without rebuilding it
 - Use game-specific portrait presets
 - View per-game portrait requirements and notes
 

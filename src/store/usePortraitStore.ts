@@ -15,6 +15,7 @@ export interface CropState {
   croppedBlobUrl?: string;
   previewUrl?: string;
   croppedAreaPixels?: CropArea;
+  croppedAreaPercentages?: CropArea;
 }
 
 export type CropStateMap = Record<string, CropState>;
@@ -24,6 +25,9 @@ export interface PortraitSession {
   imageFile: File | null;
   imageUrl: string | null;
   crops: Partial<CropStateMap>;
+  portraitName: string | null;
+  setPortraitName: (name: string) => void;
+  removeCrop: (variantKey: string) => void;
 
   startSession: (presetId: string, imageFile: File, imageUrl: string) => void;
   setCrop: (variantKey: string, crop: CropState) => void;
@@ -45,10 +49,20 @@ export const usePortraitStore = create<PortraitSession>((set, get) => ({
   imageFile: null,
   imageUrl: null,
   crops: {},
+  portraitName: null,
+
+  setPortraitName: (portraitName) => set({ portraitName }),
+  removeCrop: (variantKey) =>
+    set((state) => {
+      releaseCrop(state.crops[variantKey]);
+      const crops = { ...state.crops };
+      delete crops[variantKey];
+      return { crops };
+    }),
 
   startSession: (presetId, imageFile, imageUrl) => {
     releaseSession(get());
-    set({ presetId, imageFile, imageUrl, crops: {} });
+    set({ presetId, imageFile, imageUrl, crops: {}, portraitName: null });
   },
 
   setCrop: (variantKey, crop) =>
@@ -69,6 +83,7 @@ export const usePortraitStore = create<PortraitSession>((set, get) => ({
       imageFile: null,
       imageUrl: null,
       crops: {},
+      portraitName: null,
     });
   },
 }));

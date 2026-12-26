@@ -7,8 +7,8 @@ export class HomePage {
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole("heading", { name: /RPG Portrait App/i });
-    this.customPresetLink = page.getByRole("link", { name: "Custom Preset" });
+    this.heading = page.getByRole("heading", { name: /Crop & Quest/i });
+    this.customPresetLink = page.getByRole("link", { name: "Create custom preset" });
   }
 
   async goto() {

@@ -1,4 +1,3 @@
-import { SessionProtector } from "@/app/create/[presetId]/components/SessionProtector";
 import { PRESETS } from "@/data/presets";
 import Image from "next/image";
 import { ReactNode } from "react";
@@ -15,7 +14,6 @@ export default async function EditorLayout({
 
   return (
     <div className="relative flex flex-1 flex-col">
-      <SessionProtector />
       <div className="pointer-events-none fixed inset-0 -z-1 overflow-hidden">
         {preset?.cover ? (
           <Image

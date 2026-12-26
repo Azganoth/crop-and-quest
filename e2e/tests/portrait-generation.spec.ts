@@ -51,6 +51,7 @@ test.describe("Portrait Generation Flow", () => {
     await page.locator('header a[href="/"]').first().click();
     await home.selectPreset("Tyranny");
     await select.uploadTestImage();
+    await page.getByRole("button", { name: "Discard and continue" }).click();
     await cropper.clickSaveAndNext();
     await expect(page).toHaveURL(/\/tyranny\/small$/);
 
@@ -79,7 +80,7 @@ test.describe("Portrait Generation Flow", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Download", exact: true }).click(),
+      page.getByRole("button", { name: /^Download Large$/i }).click(),
     ]);
     expect(download.suggestedFilename()).toBe("custom.tga");
     const portrait = await readFile(await download.path());

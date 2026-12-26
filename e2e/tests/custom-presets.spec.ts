@@ -47,6 +47,8 @@ test.describe("Custom Presets Flow", () => {
     await page.goto("/custom/new");
     await page.getByRole("button", { name: "Add Variant" }).click();
     await expect(page.getByLabel("Filename Base")).toHaveCount(2);
+    await expect(page.getByLabel("Filename Base").last()).toHaveValue("{name}_2");
+    await page.getByLabel("Filename Base").last().fill("{name}");
     await custom.nameInput.fill("Two Portraits");
     await custom.saveButton.click();
     await expect(page.getByText("Give each variant a unique output filename.")).toBeVisible();
@@ -61,7 +63,7 @@ test.describe("Custom Presets Flow", () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "Download All" }).click(),
+      page.getByRole("button", { name: /Download ZIP/ }).click(),
     ]);
     const zip = await JSZip.loadAsync(await readFile(await download.path()), { checkCRC32: true });
     expect(Object.keys(zip.files).sort()).toEqual([
@@ -69,4 +71,50 @@ test.describe("Custom Presets Flow", () => {
       "custom_portrait_small.png",
     ]);
   });
+});
+
+test("saved presets reload and a resumable session stays protected outside the editor", async ({
+  page,
+}) => {
+  const form = new CustomPresetPage(page);
+  await page.goto("/custom/new");
+  await form.nameInput.fill("Mariner");
+  await form.saveAndContinue();
+  const home = page.getByRole("link", { name: "Crop & Quest home" });
+  await home.click();
+  const edit = page.getByRole("link", { name: "Edit Mariner" });
+  await edit.click();
+  await expect(form.nameInput).toHaveValue("Mariner");
+  await page.reload();
+  await expect(form.nameInput).toHaveValue("Mariner");
+  await home.click();
+  await page.getByRole("link", { name: /^Mariner/ }).click();
+  const select = new SelectWorkspacePage(page);
+  await select.uploadTestImage();
+  await page.getByRole("button", { name: "Save & review" }).click();
+  await expect(page.locator("article img")).toHaveCount(1);
+  await home.click();
+  const guarded = () =>
+    page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  await expect(edit).toBeVisible();
+  expect(await guarded()).toBe(true);
+  await edit.click();
+  await form.nameInput.fill("Mariner updated");
+  const saveChanges = page.getByRole("button", { name: "Save Changes" });
+  await saveChanges.click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(saveChanges).toBeFocused();
+  expect(await guarded()).toBe(true);
+  await home.click();
+  await page.getByRole("link", { name: /^Mariner/ }).click();
+  await select.uploadTestImage();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(select.fileInput).toBeFocused();
+  await page.getByRole("link", { name: "Review portraits" }).click();
+  await expect(page.locator("article img")).toHaveCount(1);
+  await page.getByRole("button", { name: "Start over" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Start over" }).click();
+  await select.expectLoaded();
+  await expect.poll(guarded).toBe(false);
 });

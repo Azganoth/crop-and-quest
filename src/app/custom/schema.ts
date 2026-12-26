@@ -1,10 +1,21 @@
 import { findDuplicateFilename, isValidFilename, resolveVariantFilename } from "@/lib/filenames";
+import { buildPortraitNameSchema } from "../create/schema";
 import * as v from "valibot";
 
 export const presetVariantInputSchema = v.object({
   label: v.pipe(v.string(), v.trim(), v.minLength(1, "Label is required")),
-  width: v.pipe(v.string(), v.transform(Number), v.minValue(1, "Must be at least 1")),
-  height: v.pipe(v.string(), v.transform(Number), v.minValue(1, "Must be at least 1")),
+  width: v.pipe(
+    v.string(),
+    v.transform(Number),
+    v.integer("Enter a whole number"),
+    v.minValue(1, "Must be at least 1"),
+  ),
+  height: v.pipe(
+    v.string(),
+    v.transform(Number),
+    v.integer("Enter a whole number"),
+    v.minValue(1, "Must be at least 1"),
+  ),
   format: v.picklist(["png", "jpeg", "webp", "bmp", "tga"], "Invalid format"),
   filename: v.pipe(v.string(), v.trim()),
   optional: v.boolean(),
@@ -24,13 +35,22 @@ const presetFields = v.object({
       v.literal(""),
       v.transform(() => undefined),
     ),
-    v.pipe(v.string(), v.transform(Number), v.minValue(1, "Must be at least 1")),
+    v.pipe(
+      v.string(),
+      v.transform(Number),
+      v.integer("Enter a whole number"),
+      v.minValue(1, "Must be at least 1"),
+    ),
   ]),
   wrapInFolder: v.boolean(),
 });
 
-const buildFilenameTemplate = (
-  { filename, format, label }: v.InferOutput<typeof presetVariantInputSchema>,
+export const buildFilenameTemplate = (
+  {
+    filename,
+    format,
+    label,
+  }: Pick<v.InferOutput<typeof presetVariantInputSchema>, "filename" | "format" | "label">,
   wrapInFolder: boolean,
 ) => {
   const extension = `.${format}`;
@@ -56,6 +76,11 @@ export const presetInputSchema = v.pipe(
     })),
   })),
   v.check(
+    ({ defaultName, maxLength }) =>
+      v.safeParse(buildPortraitNameSchema(maxLength ?? 50), { portraitName: defaultName }).success,
+    "Use a default portrait name within your name limit using letters, numbers, spaces, dots, dashes or underscores.",
+  ),
+  v.check(
     ({ defaultName, variants, wrapInFolder }) =>
       (!wrapInFolder || isValidFilename(defaultName)) &&
       variants.every((variant) => isValidFilename(resolveVariantFilename(variant, defaultName))),
@@ -75,11 +100,11 @@ export type PresetInput = Omit<v.InferInput<typeof presetInputSchema>, "variants
   variants: PresetVariantInput[];
 };
 
-export const getDefaultVariant = (): PresetVariantInput => ({
-  label: "Portrait",
+export const getDefaultVariant = (index = 1): PresetVariantInput => ({
+  label: index === 1 ? "Portrait" : `Portrait ${index}`,
   width: "256",
   height: "256",
   format: "png",
-  filename: "{name}",
+  filename: index === 1 ? "{name}" : `{name}_${index}`,
   optional: false,
 });

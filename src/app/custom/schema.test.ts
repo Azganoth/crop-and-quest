@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
-import { presetInputSchema, presetVariantInputSchema } from "./schema";
+import { getDefaultVariant, presetInputSchema, presetVariantInputSchema } from "./schema";
 
 describe("Custom Preset Schemas", () => {
   describe("presetVariantInputSchema", () => {
@@ -42,6 +42,19 @@ describe("Custom Preset Schemas", () => {
   });
 
   describe("presetInputSchema", () => {
+    it("rejects default names that would prevent export after cropping", () => {
+      const preset = {
+        name: "Test",
+        maxLength: "7",
+        wrapInFolder: false,
+        variants: [getDefaultVariant()],
+      };
+      for (const defaultName of ["custom_portrait", "A@B", ""]) {
+        expect(v.safeParse(presetInputSchema, { ...preset, defaultName }).success).toBe(false);
+      }
+      expect(v.safeParse(presetInputSchema, { ...preset, defaultName: "A_B" }).success).toBe(true);
+    });
+
     it("accepts valid preset inputs", () => {
       const input = {
         name: "My RPG",

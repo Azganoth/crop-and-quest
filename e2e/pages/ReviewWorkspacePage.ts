@@ -8,8 +8,8 @@ export class ReviewWorkspacePage {
 
   constructor(page: Page) {
     this.page = page;
-    this.heading = page.getByRole("heading", { name: /Review.*Portraits/i });
-    this.downloadAllBtn = page.getByRole("button", { name: "Download All" });
+    this.heading = page.getByRole("heading", { name: /Review portraits/i });
+    this.downloadAllBtn = page.getByRole("button", { name: /Download ZIP/ });
     this.previewImages = page.locator('img[src^="blob:"]');
   }
 

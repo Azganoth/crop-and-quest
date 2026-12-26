@@ -56,7 +56,7 @@ export async function generatePresetZip(
   } catch (e) {
     console.error("ZIP Generation failed:", e);
     throw new Error(
-      "OOM: Failed to generate ZIP. The files might be too large for browser memory. Please use the individual download buttons below.",
+      "The ZIP may be too large for this browser. Download each portrait individually.",
     );
   }
 }
